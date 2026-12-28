@@ -1,0 +1,13 @@
+{
+  "name": "clamguard-express-example",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "clamguard": "file:../..",
+    "express": "^4.19.2",
+    "multer": "^2.0.0"
+  }
+}
