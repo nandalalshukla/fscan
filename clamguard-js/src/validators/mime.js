@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises";
+import { extname } from "node:path";
 import { fileTypeFromFile, fileTypeFromBuffer } from "file-type";
 import { UnsupportedMimeTypeError } from "../errors.js";
 
@@ -6,6 +7,11 @@ import { UnsupportedMimeTypeError } from "../errors.js";
 // plain text. Plain text has no magic number, so this is a best-effort
 // heuristic, not a signature match — see the note on isLikelyPlainText below.
 const TEXT_SNIFF_BYTES = 8192;
+const TEXT_EXTENSIONS = new Map([
+  [".csv", "text/csv"],
+  [".md", "text/markdown"],
+  [".markdown", "text/markdown"],
+]);
 
 /**
  * Detects a file's real MIME type from its content (magic bytes), never
@@ -29,13 +35,16 @@ const TEXT_SNIFF_BYTES = 8192;
  */
 export async function validateMimeTypeFromFile(filePath, allowedMimeTypes) {
   const detected = await fileTypeFromFile(filePath);
+  if (detected?.mime === "application/xml") {
+    return detectTextType(await readFile(filePath), allowedMimeTypes, detected.mime);
+  }
   if (detected) return assertAllowed(detected.mime, allowedMimeTypes);
 
-  if (allowedMimeTypes.includes("text/plain")) {
-    const buffer = await readFile(filePath);
-    if (isLikelyPlainText(buffer)) {
-      return assertAllowed("text/plain", allowedMimeTypes);
-    }
+  // Only use the suffix to distinguish text formats after content checks.
+  const textMime = TEXT_EXTENSIONS.get(extname(filePath).toLowerCase());
+  if (allowedMimeTypes.includes("text/plain") || allowedMimeTypes.includes("image/svg+xml") ||
+      allowedMimeTypes.includes(textMime)) {
+    return detectTextType(await readFile(filePath), allowedMimeTypes, "text/plain", textMime);
   }
 
   return assertAllowed(undefined, allowedMimeTypes);
@@ -44,13 +53,26 @@ export async function validateMimeTypeFromFile(filePath, allowedMimeTypes) {
 /** Same as above, for an in-memory buffer instead of a path on disk. */
 export async function validateMimeTypeFromBuffer(buffer, allowedMimeTypes) {
   const detected = await fileTypeFromBuffer(buffer);
+  if (detected?.mime === "application/xml") {
+    return detectTextType(buffer, allowedMimeTypes, detected.mime);
+  }
   if (detected) return assertAllowed(detected.mime, allowedMimeTypes);
 
-  if (allowedMimeTypes.includes("text/plain") && isLikelyPlainText(buffer)) {
-    return assertAllowed("text/plain", allowedMimeTypes);
+  return detectTextType(buffer, allowedMimeTypes);
+}
+
+function detectTextType(buffer, allowedMimeTypes, fallback = "text/plain", textMime) {
+  if (!isLikelyPlainText(buffer)) {
+    return assertAllowed(fallback === "application/xml" ? fallback : undefined, allowedMimeTypes);
   }
 
-  return assertAllowed(undefined, allowedMimeTypes);
+  const sample = buffer.subarray(0, TEXT_SNIFF_BYTES).toString("utf8");
+  const root = sample.replace(/^(?:\s|<\?[\s\S]*?\?>|<!--[\s\S]*?-->|<!DOCTYPE\s+svg\b[^>]*>)*/i, "");
+  if (/^<(?:[\w-]+:)?svg(?=[\s/>])/i.test(root)) {
+    return assertAllowed("image/svg+xml", allowedMimeTypes);
+  }
+  if (textMime && allowedMimeTypes.includes(textMime)) return textMime;
+  return assertAllowed(fallback, allowedMimeTypes);
 }
 
 /**

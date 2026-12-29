@@ -6,3 +6,9 @@ dist/
 # See test/integration/scanner.test.js and README.md.
 test/fixtures/eicar.generated.txt
 /tmp/eicar-test.txt
+storage/quarantine/*
+storage/clean/*
+storage/tmp/*
+!storage/quarantine/.gitkeep
+!storage/clean/.gitkeep
+!storage/tmp/.gitkeep

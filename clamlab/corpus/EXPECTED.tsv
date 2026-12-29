@@ -1,0 +1,12 @@
+file	expected	note
+01-eicar.txt	FOUND	baseline Eicar-Test-Signature
+02-eicar.pdf	FOUND	raw EICAR in PDF comment
+03-eicar-flate.pdf	FOUND	PDF stream requires FlateDecode decode
+04-eicar-appended.jpg	FOUND	EICAR after JPEG EOI
+05-eicar-comment.jpg	FOUND	EICAR in JPEG COM segment
+06-eicar-text.png	FOUND	EICAR in PNG tEXt chunk
+07-eicar-escaped-parens.pdf	CLEAN	parens escaped as \( \) inside a PDF string -> raw bytes no longer match
+08-eicar-base64.jpg	CLEAN	base64 payload, ClamAV does not decode base64 in image comments
+09-eicar-split.jpg	CLEAN	signature split across two COM segments
+10-eicar-case.txt	CLEAN	signature is case-sensitive
+13-oversize.pdf	CLEAN	27 MiB > MaxFileSize 25M / StreamMaxLength -> silently skipped

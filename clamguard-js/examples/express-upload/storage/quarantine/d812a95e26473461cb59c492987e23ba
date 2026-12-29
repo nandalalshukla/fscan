@@ -1,0 +1,59 @@
+%PDF-1.7
+%mtest
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R /OpenAction 4 0 R /Names << /EmbeddedFiles << /Names [(d.exe) 8 0 R] >> >> >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> >> >> /Contents 5 0 R /Annots [6 0 R] >>
+endobj
+4 0 obj
+<< /Type /Action /S /JavaScript /JS 7 0 R >>
+endobj
+5 0 obj
+<< /Length 38 >>
+stream
+BT /F1 20 Tf 72 700 Td (Invoice) Tj ET
+endstream
+endobj
+6 0 obj
+<< /Type /Annot /Subtype /Link /Rect [72 660 300 692] /Border [0 0 1] /A << /S /URI /URI (http://127.0.0.1:8080/beacon) >> >>
+endobj
+7 0 obj
+<< /Length 55 >>
+stream
+app.launchURL("http://127.0.0.1:8080/beacon?p=1",true);
+endstream
+endobj
+8 0 obj
+<< /Type /Filespec /F (d.exe) /EF << /F 9 0 R >> >>
+endobj
+9 0 obj
+<< /Type /EmbeddedFile /Length 2 >>
+stream
+MZ
+endstream
+endobj
+10 0 obj
+<< /Author (m) /Title (Invoice) /Producer (m) >>
+endobj
+xref
+0 11
+0000000000 65535 f 
+0000000016 00000 n 
+0000000140 00000 n 
+0000000197 00000 n 
+0000000388 00000 n 
+0000000448 00000 n 
+0000000536 00000 n 
+0000000680 00000 n 
+0000000785 00000 n 
+0000000852 00000 n 
+0000000923 00000 n 
+trailer
+<< /Size 11 /Root 1 0 R /Info 10 0 R >>
+startxref
+988
+%

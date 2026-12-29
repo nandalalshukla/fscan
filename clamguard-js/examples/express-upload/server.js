@@ -2,6 +2,7 @@ import express from "express";
 import multer from "multer";
 import { mkdir, rename, unlink } from "node:fs/promises";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   FileScanner,
   InfectedFileError,
@@ -10,11 +11,19 @@ import {
   ScannerUnavailableError,
 } from "clamguard";
 
-const QUARANTINE_DIR = "/tmp/clamguard-example/quarantine";
-const STORAGE_DIR = "/tmp/clamguard-example/storage";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const PROJECT_ROOT = path.resolve(__dirname, "../..");
+
+const STORAGE_DIR =
+  process.env.CLAMGUARD_STORAGE_DIR ?? path.join(PROJECT_ROOT, "storage");
+const QUARANTINE_DIR =
+  process.env.CLAMGUARD_QUARANTINE_DIR ?? path.join(STORAGE_DIR, "quarantine");
+const CLEAN_DIR =
+  process.env.CLAMGUARD_CLEAN_DIR ?? path.join(STORAGE_DIR, "clean");
 
 await mkdir(QUARANTINE_DIR, { recursive: true });
-await mkdir(STORAGE_DIR, { recursive: true });
+await mkdir(CLEAN_DIR, { recursive: true });
 
 // Files land here first — never served, never trusted, until scanned.
 const upload = multer({ dest: QUARANTINE_DIR });
@@ -26,7 +35,10 @@ const upload = multer({ dest: QUARANTINE_DIR });
 // an extension is just text in a filename, trivially renamed by anyone.
 // The real boundary is the magic-byte MIME check below, which looks at
 // actual file content and can't be fooled by a renamed file.
-const ALLOWED_EXTENSIONS = new Set([".png", ".jpg", ".jpeg", ".pdf", ".txt"]);
+const LEGACY_OFFICE_EXTENSIONS = new Set([".doc", ".ppt", ".xls"]);
+const ALLOWED_EXTENSIONS = new Set([
+  ".png", ".jpg", ".jpeg", ".pdf",
+]);
 
 function hasAllowedExtension(filename) {
   return ALLOWED_EXTENSIONS.has(path.extname(filename).toLowerCase());
@@ -50,7 +62,6 @@ const scanner = new FileScanner({
     "image/png",
     "image/jpeg",
     "application/pdf",
-    "text/plain",
   ],
   maxFileSize: 10 * 1024 * 1024, // 10 MB
 });
@@ -134,11 +145,18 @@ app.post("/upload", upload.single("file"), async (req, res) => {
     // security boundary — it reads actual file content, so renaming a
     // file to pass Layer 1 does not help an attacker get past this.
     const result = await scanner.scanFile(req.file.path);
+    const extension = path.extname(req.file.originalname).toLowerCase();
+    if (result.mime === "application/x-cfb" && !LEGACY_OFFICE_EXTENSIONS.has(extension)) {
+      throw new UnsupportedMimeTypeError(
+        result.mime,
+        scanner.allowedMimeTypes.filter((mime) => mime !== "application/x-cfb"),
+      );
+    }
 
     // Only now, after a clean verdict, does the file get promoted to
     // real storage.
     const finalPath = path.join(
-      STORAGE_DIR,
+      CLEAN_DIR,
       `${Date.now()}-${req.file.originalname}`,
     );
     await rename(req.file.path, finalPath);
@@ -229,5 +247,5 @@ const port = process.env.PORT ?? 3000;
 app.listen(port, () => {
   console.log(`clamguard example server listening on http://localhost:${port}`);
   console.log(`Quarantine dir: ${QUARANTINE_DIR}`);
-  console.log(`Storage dir:    ${STORAGE_DIR}`);
+  console.log(`Clean dir:      ${CLEAN_DIR}`);
 });

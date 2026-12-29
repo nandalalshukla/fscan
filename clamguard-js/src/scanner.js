@@ -1,9 +1,9 @@
-
 import { ClamdClient, throwIfInfected } from "./clamd/client.js";
 import { validateMimeTypeFromFile } from "./validators/mime.js";
 import { validateFileSize } from "./validators/size.js";
 import { scanWithYara } from "./validators/yara.js";
-import { InfectedFileError } from "./errors.js"; // adjust path if your errors live elsewhere
+import { runStaticAnalysis } from "./validators/static-analysis.js";
+import { InfectedFileError } from "./errors.js";
 import {
   DEFAULT_MAX_FILE_SIZE,
   DEFAULT_CLAMD_TIMEOUT_MS,
@@ -16,12 +16,14 @@ export class FileScanner {
    * @param {string[]} opts.allowedMimeTypes - e.g. ["image/png", "application/pdf"]
    * @param {number} [opts.maxFileSize] - bytes, defaults to 25MB
    * @param {object|false} [opts.yara] - optional standalone YARA stage: { rulesPath, timeoutMs }
+   * @param {object|false} [opts.staticAnalysis] - format inspector options or false to disable
    */
   constructor({
     clamd,
     allowedMimeTypes,
     maxFileSize = DEFAULT_MAX_FILE_SIZE,
     yara = null,
+    staticAnalysis = {},
   }) {
     if (!allowedMimeTypes || allowedMimeTypes.length === 0) {
       throw new Error(
@@ -31,6 +33,7 @@ export class FileScanner {
     this.allowedMimeTypes = allowedMimeTypes;
     this.maxFileSize = maxFileSize;
     this.yara = yara;
+    this.staticAnalysis = staticAnalysis;
     this.clamdClient = new ClamdClient({
       timeoutMs: DEFAULT_CLAMD_TIMEOUT_MS,
       ...clamd,
@@ -48,6 +51,23 @@ export class FileScanner {
       this.allowedMimeTypes,
     );
 
+    let staticResult = null;
+    if (this.staticAnalysis !== false) {
+      staticResult = await runStaticAnalysis(
+        filePath,
+        mime,
+        this.staticAnalysis ?? {},
+      );
+      if (!staticResult.clean) {
+        const rules = (staticResult.findings ?? [])
+          .map((f) => f.rule)
+          .filter(Boolean);
+        const error = new InfectedFileError(rules[0] ?? "static_analysis_failed");
+        error.message = `Static analysis rejected file: ${rules.join(", ") || error.signature}`;
+        throw error;
+      }
+    }
+
     const result = await this.clamdClient.scanFile(filePath);
     throwIfInfected(result);
 
@@ -61,6 +81,12 @@ export class FileScanner {
       }
     }
 
-    return { mime, size, scanned: true, threatsFound: [] };
+    return {
+      mime,
+      size,
+      scanned: true,
+      threatsFound: [],
+      staticAnalysis: staticResult,
+    };
   }
 }
